@@ -19,7 +19,7 @@ export default function Library() {
   return (
     <div className="space-y-8">
       <section className="card relative overflow-hidden p-6 md:p-10">
-        <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 select-none font-display text-[180px] font-bold leading-none text-sunk md:text-[260px]">劍</div>
+        <div aria-hidden className="pointer-events-none absolute right-6 top-10 hidden select-none whitespace-nowrap font-jawa text-[120px] font-bold leading-none text-sunk lg:block">ꦱꦶꦭꦠ꧀</div>
         <div className="relative max-w-2xl">
           <p className="text-[11px] font-bold uppercase tracking-[.2em] text-seal">Dunia persilatan menanti</p>
           <h1 className="mt-2 font-display text-4xl font-bold leading-[1.05] md:text-6xl">Dari satu ide, tempa sebuah kitab cerita silat.</h1>

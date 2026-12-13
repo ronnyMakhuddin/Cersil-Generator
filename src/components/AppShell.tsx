@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b-[1.5px] border-ink bg-paper/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
           <Link href="/" className="flex items-center gap-3">
-            <span className="seal" aria-hidden>武</span>
+            <span className="seal" aria-hidden title="ꦕ (ca) - aksara Jawa">ꦕ</span>
             <span className="leading-tight">
               <span className="block font-display text-2xl font-bold tracking-tight">Cersil Generator</span>
               <span className="block text-[11px] font-semibold uppercase tracking-[.18em] text-muted">Penempa Cerita Silat</span>

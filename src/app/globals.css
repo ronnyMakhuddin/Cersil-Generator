@@ -16,6 +16,7 @@
   --font-ui: var(--font-jakarta), system-ui, sans-serif;
   --font-display: var(--font-cormorant), Georgia, serif;
   --font-prose: var(--font-literata), Georgia, serif;
+  --font-jawa: var(--font-noto-jawa), "Noto Sans Javanese", serif;
   --shadow-ink: 4px 4px 0 #1c1917;
   --shadow-ink-sm: 2px 2px 0 #1c1917;
 }
@@ -56,7 +57,7 @@ body {
 .prose-silat p { margin: 0 0 1em; }
 .seal {
   display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
-  background: var(--color-seal); color: #fbf7ef; font-family: var(--font-display); font-weight: 700; font-size: 22px;
+  background: var(--color-seal); color: #fbf7ef; font-family: var(--font-jawa); font-weight: 700; font-size: 20px; line-height: 1;
   border: 1.5px solid var(--color-ink); box-shadow: var(--shadow-ink-sm); rotate: -4deg;
 }
 .chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1.5px solid currentColor; }
