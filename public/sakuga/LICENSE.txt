@@ -1,0 +1,1 @@
+core.js is from Sakuga VFX by finktheartist (https://github.com/finktheartist/sakuga-vfx), MIT License.

@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/* Design tokens: "Kitab Silat" - ink on aged paper, vermilion seal, jade and gold accents. */
+@theme {
+  --color-paper: #f3ebdd;
+  --color-surface: #fbf7ef;
+  --color-sunk: #ece2cf;
+  --color-ink: #1c1917;
+  --color-ink-soft: #3a332d;
+  --color-muted: #6b6259;
+  --color-line: #d9cdb8;
+  --color-seal: #b3261e;
+  --color-seal-dark: #8c1d17;
+  --color-jade: #2f6b4f;
+  --color-gold: #a67c2e;
+  --font-ui: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-prose: var(--font-literata), Georgia, serif;
+  --shadow-ink: 4px 4px 0 #1c1917;
+  --shadow-ink-sm: 2px 2px 0 #1c1917;
+}
+
+html { background: var(--color-paper); }
+body {
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  background:
+    radial-gradient(1200px 600px at 100% -10%, #e9dcc3 0%, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #eadfca 0%, transparent 55%),
+    var(--color-paper);
+  min-height: 100dvh;
+}
+
+@layer components {
+.card {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 16px;
+  box-shadow: var(--shadow-ink);
+}
+.field {
+  width: 100%;
+  background: #fffdf8;
+  border: 1.5px solid var(--color-line);
+  border-radius: 10px;
+  padding: .6rem .75rem;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-ink);
+  transition: border-color .15s, box-shadow .15s;
+}
+.field:focus { outline: none; border-color: var(--color-ink); box-shadow: var(--shadow-ink-sm); }
+.field::placeholder { color: #a39788; }
+.label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); margin-bottom: .35rem; }
+.prose-silat { font-family: var(--font-prose); font-size: 17px; line-height: 1.85; }
+.prose-silat p { margin: 0 0 1em; }
+.seal {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
+  background: var(--color-seal); color: #fbf7ef; font-family: var(--font-display); font-weight: 700; font-size: 22px;
+  border: 1.5px solid var(--color-ink); box-shadow: var(--shadow-ink-sm); rotate: -4deg;
+}
+.chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1.5px solid currentColor; }
+.btn-ghost { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .7rem; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--color-ink-soft); }
+.btn-ghost:hover { background: var(--color-sunk); }
+}
+
+.skeleton { background: linear-gradient(90deg, #ece2cf 0%, #f6efe2 50%, #ece2cf 100%); background-size: 200% 100%; animation: sk 1.4s linear infinite; border-radius: 8px; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+.caret::after { content: "▍"; color: var(--color-seal); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }

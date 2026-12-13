@@ -1,0 +1,120 @@
+import { db } from "./db";
+import type { Settings } from "./types";
+
+export const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+export const DEFAULT_MODEL = "openrouter/free";
+
+export async function getSettings(): Promise<Settings> {
+  const q = await db();
+  const rows = (await q`SELECT base_url, api_key, model, writer_model, temperature, max_tokens, style_note FROM settings WHERE id = 1`) as Settings[];
+  return rows[0];
+}
+
+/** The key saved in Settings wins; otherwise the server environment's key is used. */
+export function resolveKey(s: Pick<Settings, "api_key">) {
+  return s.api_key || process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || "";
+}
+
+type Msg = { role: "system" | "user" | "assistant"; content: string };
+
+function headers(key: string) {
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (key) h.Authorization = `Bearer ${key}`;
+  // OpenRouter uses these to show the app name on its dashboard; other providers ignore them.
+  h["HTTP-Referer"] = process.env.APP_URL || "https://cersil-generator.vercel.app";
+  h["X-Title"] = "Cersil Generator";
+  return h;
+}
+
+async function errorText(res: Response) {
+  const raw = await res.text();
+  try {
+    const j = JSON.parse(raw);
+    return j?.error?.message || j?.message || raw;
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Streams an OpenAI-compatible chat completion and yields text deltas.
+ * Works with OpenRouter, Groq, Together, DeepSeek, OpenAI, a local Ollama, and anything else that speaks /chat/completions.
+ */
+export async function* streamChat(
+  s: Settings,
+  messages: Msg[],
+  opts: { model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal } = {},
+): AsyncGenerator<string> {
+  const key = resolveKey(s);
+  const base = (s.base_url || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  if (!key && base.includes("openrouter.ai")) {
+    throw new Error("API key OpenRouter belum diisi. Buat key gratis di openrouter.ai/keys lalu simpan di Pengaturan.");
+  }
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: headers(key),
+    signal: opts.signal,
+    body: JSON.stringify({
+      model: opts.model || s.model || DEFAULT_MODEL,
+      messages,
+      temperature: opts.temperature ?? s.temperature,
+      max_tokens: opts.maxTokens ?? s.max_tokens,
+      stream: true,
+    }),
+  });
+  if (!res.ok || !res.body) throw new Error(`Model menolak permintaan (${res.status}): ${await errorText(res)}`);
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  // Some free reasoning models put their thinking inline as <think>…</think>; the tags can be split across chunks.
+  let inThink = false;
+  let pending = "";
+  const drainThink = () => {
+    let out = "";
+    for (;;) {
+      if (inThink) {
+        const e = pending.indexOf("</think>");
+        if (e < 0) { pending = pending.slice(-7); return out; }
+        pending = pending.slice(e + 8); inThink = false;
+      } else {
+        const b = pending.indexOf("<think>");
+        if (b >= 0) { out += pending.slice(0, b); pending = pending.slice(b + 7); inThink = true; continue; }
+        // hold back a tail that could be the start of a split "<think>" tag
+        const lt = pending.lastIndexOf("<");
+        const hold = lt >= 0 && pending.length - lt < 7 && "<think>".startsWith(pending.slice(lt)) ? pending.length - lt : 0;
+        out += pending.slice(0, pending.length - hold);
+        pending = pending.slice(pending.length - hold);
+        return out;
+      }
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") { if (!inThink && pending) yield pending; return; }
+      let j;
+      try { j = JSON.parse(data); } catch { continue; }
+      if (j.error) throw new Error(j.error.message || "Model mengirim galat.");
+      const t: string = j.choices?.[0]?.delta?.content ?? "";
+      if (!t) continue;
+      pending += t;
+      const out = drainThink();
+      if (out) yield out;
+    }
+  }
+  if (!inThink && pending) yield pending;
+}
+
+export async function completeChat(s: Settings, messages: Msg[], opts: Parameters<typeof streamChat>[2] = {}) {
+  let out = "";
+  for await (const t of streamChat(s, messages, opts)) out += t;
+  return out;
+}

@@ -1,0 +1,64 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import { extractJson } from "./json";
+
+export async function api<T = unknown>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+    body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || `Galat ${res.status}`);
+  return j as T;
+}
+
+/** Streams one AI step from /api/generate, exposing the text as it arrives. */
+export function useGenerate() {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ctrl = useRef<AbortController | null>(null);
+
+  const run = useCallback(async (body: Record<string, unknown>, onChunk?: (all: string) => void) => {
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setBusy(true); setError(null); setText("");
+    let all = "";
+    try {
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
+      if (!res.ok || !res.body) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `Galat ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        all += dec.decode(value, { stream: true });
+        const cut = all.indexOf("\u0000ERROR:");
+        if (cut >= 0) throw new Error(all.slice(cut + 7));
+        setText(all);
+        onChunk?.(all);
+      }
+      if (!all.trim()) throw new Error("Model tidak mengirim jawaban. Coba lagi atau ganti model di Pengaturan.");
+      return all;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return all || null;
+      setError((e as Error).message);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const stop = useCallback(() => ctrl.current?.abort(), []);
+  return { text, busy, error, run, stop, setError };
+}
+
+export function parseJson<T>(text: string): T | null {
+  try { return extractJson<T>(text); } catch { return null; }
+}
