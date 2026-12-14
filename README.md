@@ -22,7 +22,7 @@ Semua hasil AI ditinjau dulu sebelum disimpan. Draf naskah yang belum disimpan d
 1. Import repo ini di Vercel (framework terdeteksi otomatis: Next.js).
 2. **Database**: di tab *Storage* proyek Vercel, sambungkan database Neon. `DATABASE_URL` akan terisi otomatis. Atau isi `DATABASE_URL` manual dengan connection string Neon.
    Tabel dibuat otomatis saat aplikasi pertama kali dipakai (lihat `schema.sql`).
-3. (Opsional) Tambah env `OPENROUTER_API_KEY` supaya pengunjung bisa langsung menempa tanpa membuat key sendiri (key ini hanya dikirim ke openrouter.ai, dan kuotanya dipakai bersama semua pengunjung), dan/atau `APP_PASSWORD` untuk mengunci aplikasi.
+3. (Opsional) Tambah env `OPENROUTER_API_KEY` supaya pengunjung bisa langsung menempa tanpa membuat key sendiri (key ini hanya dikirim ke openrouter.ai, dan kuotanya dipakai bersama semua pengunjung), `ADMIN_PASSWORD` untuk mengunci halaman Pengaturan (pengunjung tetap bisa menempa), dan/atau `APP_PASSWORD` untuk mengunci seluruh aplikasi.
 4. Deploy, buka aplikasi, masuk **Pengaturan** → isi API key bila belum lewat env → **Uji model tersimpan**.
 
 > Fungsi generate memakai streaming dan `maxDuration = 300` detik. Model gratis kadang lambat atau sibuk (rate limit); bila gagal, coba lagi atau pilih model gratis lain.

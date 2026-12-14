@@ -8,7 +8,7 @@ import { ErrorBox, Field, SectionTitle } from "@/components/ui";
 
 type S = {
   base_url: string; api_key: string | null; has_key: boolean; env_key: boolean; model: string; writer_model: string | null;
-  temperature: number; max_tokens: number; style_note: string | null;
+  temperature: number; max_tokens: number; style_note: string | null; locked: boolean;
 };
 type M = { id: string; name: string; context: number | null; free: boolean };
 
@@ -24,6 +24,7 @@ const PROVIDERS = [
 export default function SettingsPage() {
   const [s, setS] = useState<S | null>(null);
   const [key, setKey] = useState("");
+  const [adminPw, setAdminPw] = useState(() => (typeof window === "undefined" ? "" : sessionStorage.getItem("cersil-admin") || ""));
   const [models, setModels] = useState<M[]>([]);
   const [onlyFree, setOnlyFree] = useState(true);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -54,15 +55,18 @@ export default function SettingsPage() {
     if (!s) return;
     setSaving(true); setError(null); setSaved(false);
     try {
-      const r = await api<S>("/api/settings", { method: "PUT", json: { ...s, api_key: key || undefined } });
+      const r = await api<S>("/api/settings", { method: "PUT", headers: { "x-admin-password": adminPw }, json: { ...s, api_key: key || undefined } });
+      sessionStorage.setItem("cersil-admin", adminPw);
       setS(r); setKey(""); setSaved(true);
     } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   }
 
   async function clearKey() {
     if (!s) return;
-    const r = await api<S>("/api/settings", { method: "PUT", json: { ...s, clear_key: true } });
-    setS(r);
+    try {
+      const r = await api<S>("/api/settings", { method: "PUT", headers: { "x-admin-password": adminPw }, json: { ...s, clear_key: true } });
+      setS(r);
+    } catch (e) { setError((e as Error).message); }
   }
 
   if (!s) return <div className="mx-auto max-w-3xl space-y-4"><ErrorBox message={error} />{!error && <div className="skeleton h-96" />}</div>;
@@ -132,6 +136,15 @@ export default function SettingsPage() {
           <textarea className="field min-h-20" value={s.style_note || ""} onChange={up("style_note")} />
         </Field>
 
+        {s.locked ? (
+          <Field label="Password admin" hint="Pengaturan dikunci. Pengunjung tetap bisa menempa novel; hanya admin yang bisa mengubah pengaturan ini.">
+            <input type="password" autoComplete="current-password" className="field" value={adminPw} onChange={(e) => setAdminPw(e.target.value)} placeholder="ADMIN_PASSWORD" />
+          </Field>
+        ) : (
+          <p className="rounded-xl border-[1.5px] border-gold bg-[#f6ecd6] p-3 text-xs text-ink-soft">
+            Pengaturan ini bisa diubah siapa saja. Tambahkan env <code className="font-mono">ADMIN_PASSWORD</code> di Vercel untuk menguncinya.
+          </p>
+        )}
         <ErrorBox message={error} onClose={() => setError(null)} />
         <div className="flex flex-wrap items-center gap-3">
           <Strike variant="save" onClick={save} busy={saving}>Simpan Pengaturan</Strike>

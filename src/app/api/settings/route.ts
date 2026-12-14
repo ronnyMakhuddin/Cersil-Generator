@@ -15,6 +15,7 @@ export async function GET() {
       api_key: mask(s.api_key),
       has_key: !!s.api_key,
       env_key: !!(process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY),
+      locked: !!process.env.ADMIN_PASSWORD,
     });
   } catch (e) {
     return fail(e);
@@ -23,6 +24,11 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
+    // With ADMIN_PASSWORD set, only the admin can change settings; visitors can still read them and generate.
+    const admin = process.env.ADMIN_PASSWORD;
+    if (admin && req.headers.get("x-admin-password") !== admin) {
+      return Response.json({ error: "Password admin salah. Pengaturan hanya bisa diubah oleh admin." }, { status: 401 });
+    }
     const b = await req.json();
     const q = await db();
     const host = (u: string) => { try { return new URL(u).host; } catch { return u; } };
