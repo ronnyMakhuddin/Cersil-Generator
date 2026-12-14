@@ -55,8 +55,21 @@ export function useGenerate() {
     }
   }, []);
 
+  /** Runs a structured step and parses its JSON; asks the model a second time if the first reply has none. */
+  const runJson = useCallback(async <T,>(body: Record<string, unknown>, ok: (j: T) => boolean = () => true): Promise<T | null> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const out = await run(body);
+      if (out === null) return null;
+      const j = parseJson<T>(out);
+      if (j && ok(j)) return j;
+      if (ctrl.current?.signal.aborted) return null;
+    }
+    setError("Model dua kali tidak mengirim JSON yang rapi. Coba lagi, atau pilih model lain di Pengaturan.");
+    return null;
+  }, [run]);
+
   const stop = useCallback(() => ctrl.current?.abort(), []);
-  return { text, busy, error, run, stop, setError };
+  return { text, busy, error, run, runJson, stop, setError };
 }
 
 export function parseJson<T>(text: string): T | null {

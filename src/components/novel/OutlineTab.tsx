@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, Plus, Trash2, Wand2 } from "lucide-react";
-import { api, parseJson, useGenerate } from "@/lib/client";
+import { api, useGenerate } from "@/lib/client";
 import type { Chapter, NovelBundle } from "@/lib/types";
 import { Strike } from "@/components/Strike";
 import { ErrorBox, Field, StreamBox } from "@/components/ui";
@@ -32,12 +32,10 @@ export function OutlineTab({ b, setB, next }: { b: NovelBundle; setB: (b: NovelB
     setError(null);
     // save edits first, so the model plans on top of what is on screen
     if (dirty) await persist(rows).catch(() => {});
-    const out = await gen.run({ task: "outline", novelId: b.novel.id, from, to, hint });
-    if (!out) return;
-    const j = parseJson<{ chapters?: Row[] } | Row[]>(out);
-    const list = Array.isArray(j) ? j : j?.chapters;
-    if (!list?.length) return setError("Jawaban model bukan JSON yang rapi. Coba tempa ulang atau ganti model.");
-    const fresh = list.map((c, i) => ({ number: Number(c.number) || from + i, title: String(c.title || ""), plan: String(c.plan || (c as { summary?: string }).summary || "") }));
+    const pick = (x: { chapters?: Row[] } | Row[]) => (Array.isArray(x) ? x : x?.chapters || []).filter((c) => c && (c.title || c.plan));
+    const j = await gen.runJson<{ chapters?: Row[] } | Row[]>({ task: "outline", novelId: b.novel.id, from, to, hint }, (x) => pick(x).length > 0);
+    if (!j) return;
+    const fresh = pick(j).map((c, i) => ({ number: Number(c.number) || from + i, title: String(c.title || ""), plan: String(c.plan || (c as { summary?: string }).summary || "") }));
     const merged = [...rows.filter((r) => !fresh.some((f) => f.number === r.number)), ...fresh].sort((a, z) => a.number - z.number);
     setSaving(true);
     try { await persist(merged); } catch (e) { setRows(merged); setError((e as Error).message); } finally { setSaving(false); }

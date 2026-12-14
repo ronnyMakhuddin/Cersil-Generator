@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Wand2 } from "lucide-react";
-import { api, parseJson, useGenerate } from "@/lib/client";
+import { api, useGenerate } from "@/lib/client";
 import { Strike } from "@/components/Strike";
 import { ErrorBox, Field, SectionTitle, StreamBox } from "@/components/ui";
 
@@ -27,11 +27,10 @@ export default function NewNovel() {
 
   async function generate() {
     setError(null);
-    const out = await gen.run({ task: "info", idea, chapters });
-    if (!out) return;
-    const j = parseJson<Info>(out);
-    if (!j) return setError("Jawaban model bukan JSON yang rapi. Coba tempa ulang, atau pilih model lain di Pengaturan.");
-    setInfo({ ...j, target_chapters: Number(j.target_chapters) || chapters });
+    const j = await gen.runJson<Info>({ task: "info", idea, chapters }, (x) => !!(x.title || x.premise));
+    if (!j) return;
+    const str = (v: unknown) => (v == null ? "" : String(v));
+    setInfo({ title: str(j.title), premise: str(j.premise), world: str(j.world), style: str(j.style), synopsis: str(j.synopsis), target_chapters: Number(j.target_chapters) || chapters });
   }
 
   async function save(blank = false) {

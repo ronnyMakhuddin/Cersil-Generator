@@ -54,7 +54,8 @@ export async function POST(req: Request) {
         try {
           for await (const t of streamChat(s, [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }], {
             model,
-            maxTokens: maxTokens ?? (writer ? Math.max(s.max_tokens, 4096) : s.max_tokens),
+            // structured steps get room to finish their JSON even when a free reasoning model spends tokens thinking
+            maxTokens: maxTokens ?? Math.max(s.max_tokens, writer ? 4096 : 8192),
             temperature: writer ? s.temperature : Math.min(s.temperature, 0.8),
             signal: req.signal,
           })) controller.enqueue(enc.encode(t));

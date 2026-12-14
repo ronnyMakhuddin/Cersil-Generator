@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, Plus, Shield, Swords, Trash2, Wand2 } from "lucide-react";
-import { api, parseJson, useGenerate } from "@/lib/client";
+import { api, useGenerate } from "@/lib/client";
 import type { Character, Faction, NovelBundle } from "@/lib/types";
 import { Strike } from "@/components/Strike";
 import { ErrorBox, Field, SectionTitle, StreamBox } from "@/components/ui";
@@ -26,12 +26,10 @@ export function CastTab({ b, setB, next }: { b: NovelBundle; setB: (b: NovelBund
 
   async function generate() {
     setError(null);
-    const out = await gen.run({ task: "cast", novelId: b.novel.id, hint });
-    if (!out) return;
-    const j = parseJson<{ factions?: Faction[]; characters?: Character[] }>(out);
-    if (!j || (!j.factions && !j.characters)) return setError("Jawaban model bukan JSON yang rapi. Coba tempa ulang atau ganti model.");
-    if (j.factions?.length) setFactions(j.factions.map(normF));
-    if (j.characters?.length) setChars(j.characters.map(normC));
+    const j = await gen.runJson<{ factions?: Faction[]; characters?: Character[] }>({ task: "cast", novelId: b.novel.id, hint }, (x) => !!(x.factions?.length || x.characters?.length));
+    if (!j) return;
+    if (j.factions?.length) setFactions(j.factions.filter((f) => f?.name).map(normF));
+    if (j.characters?.length) setChars(j.characters.filter((c) => c?.name).map(normC));
   }
 
   async function save() {
