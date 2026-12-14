@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const s = await getSettings();
     const base = (url.searchParams.get("base") || s.base_url).replace(/\/+$/, "");
-    const key = resolveKey(s);
+    const key = resolveKey(s, base);
     const res = await fetch(`${base}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
     if (!res.ok) return Response.json({ error: `Gagal memuat daftar model (${res.status})`, models: [] }, { status: 502 });
     const j = await res.json();

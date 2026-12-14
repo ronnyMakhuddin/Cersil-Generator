@@ -25,10 +25,17 @@ export async function PUT(req: Request) {
   try {
     const b = await req.json();
     const q = await db();
+    const host = (u: string) => { try { return new URL(u).host; } catch { return u; } };
+    const before = await getSettings();
+    const newBase = String(b.base_url || "https://openrouter.ai/api/v1").trim();
+    const newKey = typeof b.api_key === "string" && b.api_key && !b.api_key.includes("••") ? b.api_key.trim() : null;
+    // A saved key belongs to the provider it was entered for; moving to another host without a new key drops it,
+    // so nobody can point the app at their own server to read it.
+    if (host(newBase) !== host(before.base_url) && !newKey) await q`UPDATE settings SET api_key = NULL WHERE id = 1`;
     const temperature = Math.min(2, Math.max(0, Number(b.temperature ?? 0.9)));
     const maxTokens = Math.min(64000, Math.max(256, Math.round(Number(b.max_tokens ?? 4096))));
     await q`UPDATE settings SET
-      base_url = ${String(b.base_url || "https://openrouter.ai/api/v1").trim()},
+      base_url = ${newBase},
       model = ${String(b.model || "openrouter/free").trim()},
       writer_model = ${b.writer_model ? String(b.writer_model).trim() : null},
       temperature = ${temperature},
@@ -37,9 +44,7 @@ export async function PUT(req: Request) {
       updated_at = now()
       WHERE id = 1`;
     // The key is only touched when a new one is typed, or when it is cleared on purpose.
-    if (typeof b.api_key === "string" && b.api_key && !b.api_key.includes("••")) {
-      await q`UPDATE settings SET api_key = ${b.api_key.trim()} WHERE id = 1`;
-    }
+    if (newKey) await q`UPDATE settings SET api_key = ${newKey} WHERE id = 1`;
     if (b.clear_key) await q`UPDATE settings SET api_key = NULL WHERE id = 1`;
     return GET();
   } catch (e) {

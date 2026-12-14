@@ -11,8 +11,13 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /** The key saved in Settings wins; otherwise the server environment's key is used. */
-export function resolveKey(s: Pick<Settings, "api_key">) {
-  return s.api_key || process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || "";
+export function resolveKey(s: Pick<Settings, "api_key" | "base_url">, base = s.base_url) {
+  if (s.api_key) return s.api_key;
+  if (process.env.LLM_API_KEY) return process.env.LLM_API_KEY;
+  // The server's OpenRouter key is only ever sent to OpenRouter, so changing the base URL in Settings can't leak it.
+  let host = "";
+  try { host = new URL(base || DEFAULT_BASE_URL).hostname; } catch {}
+  return host === "openrouter.ai" ? process.env.OPENROUTER_API_KEY || "" : "";
 }
 
 type Msg = { role: "system" | "user" | "assistant"; content: string };
@@ -45,8 +50,8 @@ export async function* streamChat(
   messages: Msg[],
   opts: { model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal } = {},
 ): AsyncGenerator<string> {
-  const key = resolveKey(s);
   const base = (s.base_url || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const key = resolveKey(s, base);
   if (!key && base.includes("openrouter.ai")) {
     throw new Error("API key OpenRouter belum diisi. Buat key gratis di openrouter.ai/keys lalu simpan di Pengaturan.");
   }
