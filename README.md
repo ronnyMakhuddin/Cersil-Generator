@@ -9,7 +9,7 @@ Penempa novel **cerita silat Indonesia** bertenaga AI. Terinspirasi alur kerja [
 3. **Kerangka Bab** – AI menyusun rencana bab per kelompok (bawaan 10 bab sekali tempa), meneruskan dari bab terakhir.
 4. **Naskah** – AI menulis bab mengikuti rencana, ringkasan bab sebelumnya, dan akhir bab sebelumnya. Bisa "Lanjutkan" dan diedit bebas. Saat disimpan, AI membuat ringkasan bab untuk menjaga kesinambungan.
 5. **Tulis Otomatis** – di tab Naskah, satu tombol melengkapi tokoh dan kerangka lalu menulis, menyimpan, dan meringkas setiap bab sampai novel selesai. Bila model kehabisan token atau gagal (rate limit), tulisan dilanjutkan oleh model cadangan berikutnya (estafet). Tanpa pengaturan, cadangannya `openrouter/free` dan beberapa model gratis OpenRouter. Biarkan tab terbuka selama berjalan.
-6. **Baca & Ekspor** – baca seperti buku, unduh `.md` atau `.txt`.
+6. **Baca & Ekspor** – baca seperti buku, unduh PDF berformat buku A5 (sampul, daftar isi, nomor halaman), `.md`, atau `.txt`.
 
 Semua hasil AI ditinjau dulu sebelum disimpan. Draf naskah yang belum disimpan dicadangkan di peramban.
 

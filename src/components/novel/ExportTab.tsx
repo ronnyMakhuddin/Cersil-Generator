@@ -1,6 +1,6 @@
 "use client";
 
-import { FileDown, FileText } from "lucide-react";
+import { BookDown, FileDown, FileText } from "lucide-react";
 import type { NovelBundle } from "@/lib/types";
 
 export function ExportTab({ b }: { b: NovelBundle }) {
@@ -9,6 +9,7 @@ export function ExportTab({ b }: { b: NovelBundle }) {
     <div className="space-y-6">
       <div className="card flex flex-wrap items-center gap-3 p-5">
         <p className="mr-auto text-sm text-ink-soft">{done.length} bab siap dibaca. Unduh untuk diedit di pengolah kata atau diunggah ke platform baca.</p>
+        <a href={`/api/novels/${b.novel.id}/pdf`} className="btn-ghost border-[1.5px] border-ink bg-seal !text-surface hover:!bg-seal-dark"><BookDown size={15} /> PDF (buku A5)</a>
         <a href={`/api/novels/${b.novel.id}/export?format=md`} className="btn-ghost border-[1.5px] border-ink"><FileDown size={15} /> Markdown</a>
         <a href={`/api/novels/${b.novel.id}/export?format=txt`} className="btn-ghost border-[1.5px] border-ink"><FileText size={15} /> Teks</a>
       </div>
