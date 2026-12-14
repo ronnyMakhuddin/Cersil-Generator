@@ -3,6 +3,7 @@ export type Settings = {
   api_key: string | null;
   model: string;
   writer_model: string | null;
+  fallback_models: string | null;
   temperature: number;
   max_tokens: number;
   style_note: string | null;

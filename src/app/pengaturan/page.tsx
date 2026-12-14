@@ -7,7 +7,7 @@ import { Strike } from "@/components/Strike";
 import { ErrorBox, Field, SectionTitle } from "@/components/ui";
 
 type S = {
-  base_url: string; api_key: string | null; has_key: boolean; env_key: boolean; model: string; writer_model: string | null;
+  base_url: string; api_key: string | null; has_key: boolean; env_key: boolean; model: string; writer_model: string | null; fallback_models: string | null;
   temperature: number; max_tokens: number; style_note: string | null; locked: boolean;
 };
 type M = { id: string; name: string; context: number | null; free: boolean };
@@ -121,6 +121,12 @@ export default function SettingsPage() {
         </div>
         <Field label="Model khusus menulis naskah (opsional)" hint="Kosongkan untuk memakai model utama. Berguna bila ingin model lebih kuat khusus untuk prosa.">
           <input list="model-list" className="field font-mono text-[13px]" value={s.writer_model || ""} onChange={up("writer_model")} placeholder="sama dengan model utama" />
+        </Field>
+        <Field
+          label="Model cadangan (estafet)"
+          hint="Satu model per baris atau dipisah koma. Bila model utama kehabisan token atau error di tengah jalan, tulisan otomatis dilanjutkan oleh model berikutnya. Kosongkan untuk memakai openrouter/free sebagai cadangan."
+        >
+          <textarea className="field min-h-20 font-mono !text-[13px]" value={s.fallback_models || ""} onChange={up("fallback_models")} placeholder={"contoh:\nmeta-llama/llama-3.3-70b-instruct:free\nopenrouter/free"} />
         </Field>
         <datalist id="model-list">
           {shown.slice(0, 400).map((m) => <option key={m.id} value={m.id}>{m.free ? "GRATIS · " : ""}{m.name}</option>)}

@@ -75,7 +75,7 @@ export function OutlineTab({ b, setB, next }: { b: NovelBundle; setB: (b: NovelB
           <span className="text-xs font-semibold text-muted">{rows.length}/{target} bab</span>
           <button className="btn-ghost ml-auto" onClick={next}>Lanjut ke Naskah <ArrowRight size={15} /></button>
         </div>
-        <StreamBox text={gen.text} busy={gen.busy} onStop={gen.stop} label="Menyusun kerangka" />
+        <StreamBox note={gen.note} text={gen.text} busy={gen.busy} onStop={gen.stop} label="Menyusun kerangka" />
         <ErrorBox message={gen.error || error} />
       </div>
 

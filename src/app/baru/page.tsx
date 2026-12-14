@@ -70,7 +70,7 @@ export default function NewNovel() {
           </Strike>
           <button className="btn-ghost" disabled={!idea.trim() || saving} onClick={() => save(true)}>Lewati, isi sendiri</button>
         </div>
-        <StreamBox text={gen.text} busy={gen.busy} onStop={gen.stop} />
+        <StreamBox note={gen.note} text={gen.text} busy={gen.busy} onStop={gen.stop} />
         <ErrorBox message={gen.error || error} />
       </div>
 

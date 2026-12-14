@@ -15,7 +15,12 @@ export function ErrorBox({ message, onClose }: { message: string | null; onClose
 }
 
 /** Shows the raw stream while a structured step is generating, so a slow free model still feels alive. */
-export function StreamBox({ text, busy, onStop, label = "Menempa jawaban" }: { text: string; busy: boolean; onStop?: () => void; label?: string }) {
+export function RelayNote({ note }: { note: string | null }) {
+  if (!note) return null;
+  return <p className="rounded-lg border-[1.5px] border-gold bg-[#f6ecd6] px-3 py-2 text-xs font-semibold text-ink-soft">↻ {note}</p>;
+}
+
+export function StreamBox({ text, busy, onStop, label = "Menempa jawaban", note = null }: { text: string; busy: boolean; onStop?: () => void; label?: string; note?: string | null }) {
   if (!busy && !text) return null;
   return (
     <div className="rounded-xl border-[1.5px] border-dashed border-ink-soft bg-sunk/60 p-3">
@@ -25,6 +30,7 @@ export function StreamBox({ text, busy, onStop, label = "Menempa jawaban" }: { t
           <button onClick={onStop} className="btn-ghost !py-1 text-seal"><Square size={12} /> Hentikan</button>
         )}
       </div>
+      {note && <div className="mb-2"><RelayNote note={note} /></div>}
       <pre className={`max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink-soft ${busy ? "caret" : ""}`}>{text.slice(-3000)}</pre>
     </div>
   );

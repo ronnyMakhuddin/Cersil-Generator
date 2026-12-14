@@ -19,14 +19,16 @@ export function useGenerate() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const ctrl = useRef<AbortController | null>(null);
 
   const run = useCallback(async (body: Record<string, unknown>, onChunk?: (all: string) => void) => {
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
-    setBusy(true); setError(null); setText("");
+    setBusy(true); setError(null); setText(""); setNote(null);
     let all = "";
+    let raw = "";
     try {
       const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
       if (!res.ok || !res.body) {
@@ -38,9 +40,13 @@ export function useGenerate() {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        all += dec.decode(value, { stream: true });
-        const cut = all.indexOf("\u0000ERROR:");
-        if (cut >= 0) throw new Error(all.slice(cut + 7));
+        raw += dec.decode(value, { stream: true });
+        const cut = raw.indexOf("\u0000ERROR:");
+        if (cut >= 0) throw new Error(raw.slice(cut + 7));
+        // \u0001…\u0001 segments are relay notes from the server (model switched), not story text
+        const notes = [...raw.matchAll(/\u0001([^\u0001]*)\u0001/g)];
+        if (notes.length) setNote(notes[notes.length - 1][1]);
+        all = raw.replace(/\u0001[^\u0001]*(\u0001|$)/g, "");
         setText(all);
         onChunk?.(all);
       }
@@ -69,7 +75,7 @@ export function useGenerate() {
   }, [run]);
 
   const stop = useCallback(() => ctrl.current?.abort(), []);
-  return { text, busy, error, run, runJson, stop, setError };
+  return { text, busy, error, note, run, runJson, stop, setError };
 }
 
 export function parseJson<T>(text: string): T | null {

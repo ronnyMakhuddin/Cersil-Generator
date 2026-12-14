@@ -1,5 +1,5 @@
 import { bad, loadBundle } from "@/lib/bundle";
-import { getSettings, streamChat } from "@/lib/llm";
+import { getSettings, modelChain, streamChat } from "@/lib/llm";
 import { castPrompt, chapterPrompt, continuePrompt, infoPrompt, outlinePrompt, summaryPrompt, SYSTEM } from "@/lib/prompts";
 import type { Task } from "@/lib/types";
 
@@ -48,23 +48,68 @@ export async function POST(req: Request) {
     }
 
     const model = writer && s.writer_model ? s.writer_model : s.model;
+    const chain = await modelChain(s, model);
+    const json = !writer && task !== "summary";
     const enc = new TextEncoder();
+    const say = (c: ReadableStreamDefaultController, note: string) => c.enqueue(enc.encode(`\u0001${note}\u0001`));
     const stream = new ReadableStream({
       async start(controller) {
-        try {
-          for await (const t of streamChat(s, [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }], {
-            model,
-            // structured steps get room to finish their JSON even when a free reasoning model spends tokens thinking
-            maxTokens: maxTokens ?? Math.max(s.max_tokens, writer ? 4096 : 8192),
-            temperature: writer ? s.temperature : Math.min(s.temperature, 0.8),
-            signal: req.signal,
-          })) controller.enqueue(enc.encode(t));
-        } catch (e) {
-          // The marker lets the client tell a mid-stream failure apart from prose.
-          controller.enqueue(enc.encode(`\n\u0000ERROR:${e instanceof Error ? e.message : String(e)}`));
-        } finally {
-          controller.close();
+        let text = "";
+        let idx = 0;
+        let rounds = 0;
+        let lastError = "";
+        // Relay: when a model runs out of tokens it hands over to the next model in the chain, which continues
+        // from the exact point the text stopped. An error (rate limit, model down) also moves to the next model.
+        while (rounds < chain.length + 4) {
+          const current = chain[Math.min(idx, chain.length - 1)];
+          const meta: { finish?: string; model?: string } = {};
+          const messages: { role: "system" | "user" | "assistant"; content: string }[] = [
+            { role: "system", content: SYSTEM },
+            { role: "user", content: prompt },
+          ];
+          if (text) {
+            messages.push(
+              { role: "assistant", content: text },
+              { role: "user", content: json
+                ? "Jawabanmu terpotong. Lanjutkan JSON tepat dari karakter terakhir di atas, tanpa mengulang apa pun dan tanpa pembuka. Tulis hanya sisa JSON-nya."
+                : "Tulisanmu terpotong. Lanjutkan tepat dari kata terakhir di atas, tanpa mengulang kalimat dan tanpa pembuka atau komentar." },
+            );
+          }
+          let got = "";
+          try {
+            for await (const t of streamChat(s, messages, {
+              model: current,
+              // structured steps get room to finish their JSON even when a free reasoning model spends tokens thinking
+              maxTokens: maxTokens ?? Math.max(s.max_tokens, writer ? 4096 : 8192),
+              temperature: writer ? s.temperature : Math.min(s.temperature, 0.8),
+              signal: req.signal,
+              meta,
+            })) {
+              got += t;
+              controller.enqueue(enc.encode(t));
+            }
+          } catch (e) {
+            if (req.signal.aborted) break;
+            lastError = e instanceof Error ? e.message : String(e);
+            text += got;
+            idx++;
+            rounds++;
+            if (idx >= chain.length) break;
+            say(controller, `${current} gagal (${lastError.slice(0, 120)}). Dilanjutkan oleh ${chain[idx]}…`);
+            continue;
+          }
+          text += got;
+          lastError = "";
+          if (meta.finish !== "length" || task === "summary") break;
+          rounds++;
+          const next = chain.length > 1 ? chain[(idx + 1) % chain.length] : current;
+          idx = chain.indexOf(next);
+          say(controller, `${meta.model || current} kehabisan token. Dilanjutkan oleh ${next}…`);
         }
+        // The marker lets the client tell a failure apart from prose.
+        if (lastError && text.trim()) say(controller, `Semua model gagal (${lastError.slice(0, 120)}). Tulisan berhenti di sini; klik Lanjutkan untuk mencoba lagi.`);
+        if (lastError && !text.trim()) controller.enqueue(enc.encode(`\n\u0000ERROR:${lastError}`));
+        controller.close();
       },
     });
     return new Response(stream, {

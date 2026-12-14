@@ -6,7 +6,7 @@ export const DEFAULT_MODEL = "openrouter/free";
 
 export async function getSettings(): Promise<Settings> {
   const q = await db();
-  const rows = (await q`SELECT base_url, api_key, model, writer_model, temperature, max_tokens, style_note FROM settings WHERE id = 1`) as Settings[];
+  const rows = (await q`SELECT base_url, api_key, model, writer_model, fallback_models, temperature, max_tokens, style_note FROM settings WHERE id = 1`) as Settings[];
   return rows[0];
 }
 
@@ -48,7 +48,7 @@ async function errorText(res: Response) {
 export async function* streamChat(
   s: Settings,
   messages: Msg[],
-  opts: { model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal } = {},
+  opts: { model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal; meta?: { finish?: string; model?: string } } = {},
 ): AsyncGenerator<string> {
   const base = (s.base_url || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const key = resolveKey(s, base);
@@ -108,6 +108,11 @@ export async function* streamChat(
       let j;
       try { j = JSON.parse(data); } catch { continue; }
       if (j.error) throw new Error(j.error.message || "Model mengirim galat.");
+      if (opts.meta) {
+        const fr = j.choices?.[0]?.finish_reason;
+        if (fr) opts.meta.finish = fr;
+        if (j.model) opts.meta.model = j.model;
+      }
       const t: string = j.choices?.[0]?.delta?.content ?? "";
       if (!t) continue;
       pending += t;
@@ -116,6 +121,39 @@ export async function* streamChat(
     }
   }
   if (!inThink && pending) yield pending;
+}
+
+let freeCache: { at: number; ids: string[] } | null = null;
+
+/** Free OpenRouter models, newest list cached for an hour. Used as automatic relay partners. */
+async function freeOpenRouterModels(): Promise<string[]> {
+  if (freeCache && Date.now() - freeCache.at < 3600_000) return freeCache.ids;
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/models", { signal: AbortSignal.timeout(5000) });
+    const j = await res.json();
+    type M = { id: string; context_length?: number; pricing?: { prompt?: string; completion?: string } };
+    const ids = ((j.data || []) as M[])
+      .filter((m) => m.id.endsWith(":free") && (m.context_length || 0) >= 16000)
+      .sort((x, y) => (y.context_length || 0) - (x.context_length || 0))
+      .map((m) => m.id);
+    freeCache = { at: Date.now(), ids };
+    return ids;
+  } catch {
+    return freeCache?.ids || [];
+  }
+}
+
+/**
+ * The models to try in order: the chosen one, then the fallbacks from Settings (comma or newline separated).
+ * With no fallbacks set on OpenRouter, the free router and up to six free models are used, so writing keeps going.
+ */
+export async function modelChain(s: Settings, primary: string) {
+  const extra = (s.fallback_models || "").split(/[\n,]+/).map((m) => m.trim()).filter(Boolean);
+  const isOpenRouter = (s.base_url || DEFAULT_BASE_URL).includes("openrouter.ai");
+  if (!extra.length && isOpenRouter) {
+    extra.push(DEFAULT_MODEL, ...(await freeOpenRouterModels()).slice(0, 6));
+  }
+  return [...new Set([primary, ...extra])];
 }
 
 export async function completeChat(s: Settings, messages: Msg[], opts: Parameters<typeof streamChat>[2] = {}) {

@@ -56,7 +56,7 @@ export function CastTab({ b, setB, next }: { b: NovelBundle; setB: (b: NovelBund
           {dirty && <span className="text-xs font-semibold text-seal">Ada perubahan yang belum disimpan</span>}
           <button className="btn-ghost ml-auto" onClick={next}>Lanjut ke Kerangka <ArrowRight size={15} /></button>
         </div>
-        <StreamBox text={gen.text} busy={gen.busy} onStop={gen.stop} />
+        <StreamBox note={gen.note} text={gen.text} busy={gen.busy} onStop={gen.stop} />
         <ErrorBox message={gen.error || error} />
       </div>
 

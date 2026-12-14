@@ -74,6 +74,7 @@ export const SCHEMA = [
     UNIQUE (novel_id, number)
   )`,
   `INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS fallback_models TEXT`,
 ];
 
 /** Creates the tables on first use, so a fresh Neon database works without a manual migration. */

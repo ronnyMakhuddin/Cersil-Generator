@@ -44,6 +44,7 @@ export async function PUT(req: Request) {
       base_url = ${newBase},
       model = ${String(b.model || "openrouter/free").trim()},
       writer_model = ${b.writer_model ? String(b.writer_model).trim() : null},
+      fallback_models = ${b.fallback_models ? String(b.fallback_models).trim() : null},
       temperature = ${temperature},
       max_tokens = ${maxTokens},
       style_note = ${b.style_note ? String(b.style_note) : null},

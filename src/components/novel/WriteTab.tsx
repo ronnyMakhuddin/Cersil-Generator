@@ -5,7 +5,8 @@ import { FastForward, NotebookPen, Wand2 } from "lucide-react";
 import { api, useGenerate } from "@/lib/client";
 import type { NovelBundle } from "@/lib/types";
 import { Strike } from "@/components/Strike";
-import { ErrorBox, Field } from "@/components/ui";
+import { ErrorBox, Field, RelayNote } from "@/components/ui";
+import { AutoWrite } from "./AutoWrite";
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 const draftKey = (id: number, n: number) => `cersil-draft-${id}-${n}`;
@@ -22,6 +23,7 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const lastSaved = useRef(ch?.content || "");
   const dirty = content !== (ch?.content || "") || summary !== (ch?.summary || "");
 
   // switch chapter: load saved text, or an unsaved local draft if one exists
@@ -30,8 +32,22 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
     const draft = localStorage.getItem(draftKey(b.novel.id, num));
     setContent(draft && draft !== saved?.content ? draft : saved?.content || ""); // eslint-disable-line react-hooks/set-state-in-effect
     setSummary(saved?.summary || "");
+    lastSaved.current = saved?.content || "";
     setStatus(draft && draft !== saved?.content ? "Memulihkan draf yang belum disimpan dari peramban ini." : null);
   }, [num]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // when the autopilot writes the chapter that is open here, show it, unless it was edited by hand
+  useEffect(() => {
+    const saved = ch?.content || "";
+    const ref = lastSaved;
+    if (saved === ref.current) return;
+    if (content === ref.current) setContent(saved);
+    ref.current = saved;
+  }, [ch?.content]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!summary.trim() && ch?.summary) setSummary(ch.summary);
+  }, [ch?.summary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (content && content !== ch?.content) localStorage.setItem(draftKey(b.novel.id, num), content);
@@ -67,7 +83,7 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
       if (content.trim() && (!summary.trim() || content !== ch?.content)) {
         setStatus("Tersimpan. Membuat ringkasan untuk kesinambungan bab berikutnya…");
         const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "summary", title: ch?.title, content }) });
-        const t = (await res.text()).trim();
+        const t = (await res.text()).replace(/\u0001[^\u0001]*\u0001/g, "").trim();
         if (res.ok && t && !t.includes("\u0000ERROR:")) {
           setSummary(t);
           r = await api<NovelBundle>(`/api/novels/${b.novel.id}/chapters/${num}`, { method: "PATCH", json: { summary: t } });
@@ -80,15 +96,20 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
 
   if (!b.chapters.length) {
     return (
+      <div className="space-y-6">
+      <AutoWrite b={b} setB={setB} />
       <div className="card flex flex-col items-center gap-3 p-10 text-center">
         <NotebookPen size={36} className="text-muted" />
         <p className="font-display text-2xl font-semibold">Susun kerangka bab dulu.</p>
-        <p className="text-sm text-muted">Naskah ditulis per bab mengikuti rencana di Kerangka Bab.</p>
+        <p className="text-sm text-muted">Naskah ditulis per bab mengikuti rencana di Kerangka Bab, atau pakai Tulis Otomatis di atas.</p>
+      </div>
       </div>
     );
   }
 
   return (
+    <div className="space-y-6">
+    <AutoWrite b={b} setB={setB} />
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
       <aside className="card h-max p-3 lg:sticky lg:top-24">
         <p className="label px-2 pt-1">Daftar bab</p>
@@ -122,6 +143,7 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
             {gen.busy && <button className="btn-ghost text-seal" onClick={gen.stop}>Hentikan</button>}
             <Strike variant="save" onClick={save} busy={saving} disabled={!dirty || gen.busy}>Simpan Bab</Strike>
           </div>
+          <RelayNote note={gen.note} />
           <ErrorBox message={gen.error || error} />
           {status && <p className="text-xs font-semibold text-jade">{status}</p>}
         </div>
@@ -147,6 +169,7 @@ export function WriteTab({ b, setB }: { b: NovelBundle; setB: (b: NovelBundle) =
           </Field>
         </div>
       </section>
+    </div>
     </div>
   );
 }
