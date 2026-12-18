@@ -48,17 +48,38 @@ async function errorText(res: Response) {
 export async function* streamChat(
   s: Settings,
   messages: Msg[],
-  opts: { model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal; meta?: { finish?: string; model?: string } } = {},
+  opts: {
+    model?: string; temperature?: number; maxTokens?: number; signal?: AbortSignal;
+    meta?: { finish?: string; model?: string };
+    /** called while the model streams hidden reasoning instead of text */
+    onThinking?: () => void;
+    /** give up when no visible text has arrived after this many ms (default 75 s) */
+    firstTextMs?: number;
+  } = {},
 ): AsyncGenerator<string> {
   const base = (s.base_url || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const key = resolveKey(s, base);
   if (!key && base.includes("openrouter.ai")) {
     throw new Error("API key OpenRouter belum diisi. Buat key gratis di openrouter.ai/keys lalu simpan di Pengaturan.");
   }
+  // A stuck free model must not hold the whole request: abort when nothing arrives for a while,
+  // or when no visible text has come after firstTextMs, so the relay can move to the next model.
+  const ctrl = new AbortController();
+  const onOuterAbort = () => ctrl.abort(new Error("dibatalkan"));
+  opts.signal?.addEventListener("abort", onOuterAbort);
+  let why = "";
+  const kill = (reason: string) => { why = reason; ctrl.abort(new Error(reason)); };
+  const IDLE_MS = 40_000;
+  let idle = setTimeout(() => kill(`tidak ada respons selama ${IDLE_MS / 1000} detik`), IDLE_MS);
+  const bump = () => { clearTimeout(idle); idle = setTimeout(() => kill(`tidak ada respons selama ${IDLE_MS / 1000} detik`), IDLE_MS); };
+  const firstMs = opts.firstTextMs ?? 75_000;
+  const firstText = setTimeout(() => kill(`belum menulis apa pun setelah ${Math.round(firstMs / 1000)} detik`), firstMs);
+  const cleanup = () => { clearTimeout(idle); clearTimeout(firstText); opts.signal?.removeEventListener("abort", onOuterAbort); };
+  try {
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: headers(key),
-    signal: opts.signal,
+    signal: ctrl.signal,
     body: JSON.stringify({
       model: opts.model || s.model || DEFAULT_MODEL,
       messages,
@@ -97,6 +118,7 @@ export async function* streamChat(
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
+    bump();
     buf += dec.decode(value, { stream: true });
     let nl;
     while ((nl = buf.indexOf("\n")) >= 0) {
@@ -113,14 +135,23 @@ export async function* streamChat(
         if (fr) opts.meta.finish = fr;
         if (j.model) opts.meta.model = j.model;
       }
-      const t: string = j.choices?.[0]?.delta?.content ?? "";
+      const delta = j.choices?.[0]?.delta || {};
+      if (delta.reasoning || delta.reasoning_content) opts.onThinking?.();
+      const t: string = delta.content ?? "";
       if (!t) continue;
+      clearTimeout(firstText);
       pending += t;
       const out = drainThink();
       if (out) yield out;
     }
   }
   if (!inThink && pending) yield pending;
+  } catch (e) {
+    if (why) throw new Error(`Model ${why}`);
+    throw e;
+  } finally {
+    cleanup();
+  }
 }
 
 let freeCache: { at: number; ids: string[] } | null = null;

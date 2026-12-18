@@ -60,7 +60,10 @@ export async function POST(req: Request) {
         let lastError = "";
         // Relay: when a model runs out of tokens it hands over to the next model in the chain, which continues
         // from the exact point the text stopped. An error (rate limit, model down) also moves to the next model.
-        while (rounds < chain.length + 4) {
+        const started = Date.now();
+        // stay inside Vercel's 300 s limit: stop relaying with time left to close the stream cleanly
+        const timeLeft = () => 285_000 - (Date.now() - started);
+        while (rounds < chain.length + 4 && timeLeft() > 20_000) {
           const current = chain[Math.min(idx, chain.length - 1)];
           const meta: { finish?: string; model?: string } = {};
           const messages: { role: "system" | "user" | "assistant"; content: string }[] = [
@@ -76,6 +79,8 @@ export async function POST(req: Request) {
             );
           }
           let got = "";
+          let thinking = false;
+          if (!text && rounds === 0) say(controller, `Menghubungi ${current}…`);
           try {
             for await (const t of streamChat(s, messages, {
               model: current,
@@ -84,6 +89,8 @@ export async function POST(req: Request) {
               temperature: writer ? s.temperature : Math.min(s.temperature, 0.8),
               signal: req.signal,
               meta,
+              firstTextMs: Math.min(75_000, timeLeft() - 10_000),
+              onThinking: () => { if (!thinking) { thinking = true; say(controller, `${current} sedang berpikir…`); } },
             })) {
               got += t;
               controller.enqueue(enc.encode(t));
@@ -107,6 +114,7 @@ export async function POST(req: Request) {
           say(controller, `${meta.model || current} kehabisan token. Dilanjutkan oleh ${next}…`);
         }
         // The marker lets the client tell a failure apart from prose.
+        if (!lastError && !text.trim() && timeLeft() <= 20_000) lastError = "Waktu habis sebelum ada model yang menjawab";
         if (lastError && text.trim()) say(controller, `Semua model gagal (${lastError.slice(0, 120)}). Tulisan berhenti di sini; klik Lanjutkan untuk mencoba lagi.`);
         if (lastError && !text.trim()) controller.enqueue(enc.encode(`\n\u0000ERROR:${lastError}`));
         controller.close();
