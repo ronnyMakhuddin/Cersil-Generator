@@ -86,6 +86,9 @@ export async function* streamChat(
       temperature: opts.temperature ?? s.temperature,
       max_tokens: opts.maxTokens ?? s.max_tokens,
       stream: true,
+      // Free routers often land on reasoning models that spend the whole budget thinking and never write.
+      // OpenRouter's low effort caps thinking at about a fifth of max_tokens; other providers don't get the field.
+      ...(base.includes("openrouter.ai") ? { reasoning: { effort: "low" } } : {}),
     }),
   });
   if (!res.ok || !res.body) throw new Error(`Model menolak permintaan (${res.status}): ${await errorText(res)}`);

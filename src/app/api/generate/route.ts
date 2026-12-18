@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       prompt = infoPrompt(body.idea, body.chapters || 20);
     } else if (task === "summary") {
       prompt = summaryPrompt(body.title || "", body.content || "");
-      maxTokens = 600;
+      maxTokens = 1500;
     } else {
       const b = body.novelId ? await loadBundle(body.novelId) : null;
       if (!b) return bad("Novel tidak ditemukan", 404);
@@ -106,6 +106,15 @@ export async function POST(req: Request) {
             continue;
           }
           text += got;
+          if (!got.trim()) {
+            // the model ended without writing anything (all of its budget went to hidden reasoning): try the next one
+            lastError = meta.finish === "length" ? "kehabisan token saat berpikir, belum menulis apa pun" : "selesai tanpa menulis apa pun";
+            idx++;
+            rounds++;
+            if (idx >= chain.length) break;
+            say(controller, `${current} ${lastError}. Dilanjutkan oleh ${chain[idx]}…`);
+            continue;
+          }
           lastError = "";
           if (meta.finish !== "length" || task === "summary") break;
           rounds++;
